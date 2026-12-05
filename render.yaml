@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: clearmark-watermark-remover
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: CLEARMARK_API_TOKEN
+        value: ""
+      - key: UPSTREAM_PARSE_API
+        value: ""
+      - key: IOPAINT_URL
+        value: ""
