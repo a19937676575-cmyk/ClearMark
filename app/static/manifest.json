@@ -1,0 +1,10 @@
+{
+  "name": "净印 ClearMark - 自动去水印",
+  "short_name": "净印",
+  "description": "免签名 iPhone 自动去水印工具：支持国内平台无水印解析与本地图片/视频去水印",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
+  "lang": "zh-CN"
+}

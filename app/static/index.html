@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="净印" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <title>净印 ClearMark · 免签自动去水印</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: rgba(20, 27, 48, 0.92);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --primary: #3b82f6;
+      --primary-2: #6366f1;
+      --success: #10b981;
+      --danger: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+      background: radial-gradient(circle at top right, #1d2b53 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: env(safe-area-inset-top) 16px calc(92px + env(safe-area-inset-bottom));
+    }
+    .container { max-width: 560px; margin: 0 auto; }
+    header {
+      padding: 18px 4px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      display: grid; place-items: center; font-weight: 800; font-size: 18px;
+      box-shadow: 0 8px 20px rgba(59, 130, 246, 0.35);
+    }
+    .brand h1 { margin: 0; font-size: 19px; letter-spacing: 0.3px; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .badge {
+      font-size: 11px; padding: 5px 10px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14); color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.25);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+      backdrop-filter: blur(16px);
+    }
+    .section-title { font-size: 15px; font-weight: 600; margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; }
+    textarea, input[type="text"], select {
+      width: 100%;
+      background: rgba(11, 16, 32, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      color: var(--text);
+      padding: 12px;
+      font-size: 15px;
+      outline: none;
+      font-family: inherit;
+    }
+    textarea:focus, input:focus, select:focus { border-color: var(--primary); }
+    .btn-row { display: flex; gap: 10px; margin-top: 12px; }
+    button, .btn-link {
+      appearance: none; border: none; border-radius: 12px;
+      padding: 12px 16px; font-size: 15px; font-weight: 600;
+      cursor: pointer; text-decoration: none; display: inline-flex;
+      align-items: center; justify-content: center; gap: 6px;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    button:active, .btn-link:active { transform: scale(0.98); }
+    .btn-primary {
+      flex: 1; color: #fff;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      box-shadow: 0 6px 18px rgba(59, 130, 246, 0.3);
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08); color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .btn-success {
+      background: linear-gradient(135deg, #10b981, #059669); color: #fff;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .platforms { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .chip {
+      font-size: 12px; padding: 4px 10px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06); color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .status {
+      margin-top: 12px; font-size: 13px; padding: 10px 12px; border-radius: 10px;
+      display: none; line-height: 1.5;
+    }
+    .status.show { display: block; }
+    .status.info { background: rgba(59, 130, 246, 0.15); color: #93c5fd; }
+    .status.err { background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
+    .status.ok { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
+    .media-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+    .media-card {
+      background: rgba(0,0,0,0.3); border-radius: 12px; overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .media-card img, .media-card video { width: 100%; display: block; max-height: 360px; object-fit: cover; background: #000; }
+    .media-card .actions { padding: 8px; display: flex; justify-content: center; }
+    .media-card .actions a { width: 100%; font-size: 13px; padding: 8px; }
+
+    /* 本地可视化框选区 */
+    .stage-wrap {
+      position: relative; width: 100%; border-radius: 12px; overflow: hidden;
+      background: #020617; border: 1px dashed rgba(255,255,255,0.18);
+      min-height: 180px; display: grid; place-items: center; margin: 10px 0;
+      touch-action: none;
+    }
+    .stage-inner { position: relative; display: inline-block; max-width: 100%; }
+    .stage-inner img, .stage-inner video { display: block; max-width: 100%; max-height: 380px; }
+    .wm-box {
+      position: absolute; border: 2px dashed #f43f5e;
+      background: rgba(244, 63, 94, 0.24);
+      border-radius: 4px; pointer-events: none;
+    }
+    .preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+    .preset-btn {
+      font-size: 12px; padding: 8px 6px; background: rgba(255,255,255,0.06);
+      color: #cbd5e1; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
+    }
+    .preset-btn.active { background: rgba(59, 130, 246, 0.25); border-color: var(--primary); color: #fff; }
+    .slider-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .slider-item label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .slider-item input[type="range"] { width: 100%; accent-color: var(--primary); }
+
+    /* 底部导航栏 */
+    .tabbar {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      background: rgba(11, 16, 32, 0.92);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(255,255,255,0.09);
+      display: flex; justify-content: space-around;
+      padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+      z-index: 50;
+    }
+    .tab-btn {
+      flex: 1; background: none; color: var(--muted);
+      flex-direction: column; gap: 3px; padding: 6px; font-size: 12px; font-weight: 500;
+    }
+    .tab-btn.active { color: #60a5fa; }
+    .tab-btn span.icon { font-size: 20px; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .code-box {
+      background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px; color: #93c5fd; word-break: break-all; margin: 6px 0 10px;
+    }
+    .step-list { padding-left: 18px; margin: 6px 0; color: #cbd5e1; font-size: 13px; line-height: 1.7; }
+    .hint { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">净</div>
+        <div>
+          <h1>净印 ClearMark</h1>
+          <p>免签名 · 快捷指令 & Web App 去水印</p>
+        </div>
+      </div>
+      <span id="healthBadge" class="badge">连接检查中...</span>
+    </header>
+
+    <!-- Tab 1: 链接解析 -->
+    <section id="panel-link" class="panel active">
+      <div class="card">
+        <div class="section-title">
+          <span>国内平台无水印解析</span>
+        </div>
+        <div class="platforms">
+          <span class="chip">抖音</span>
+          <span class="chip">小红书</span>
+          <span class="chip">快手</span>
+          <span class="chip">微博</span>
+          <span class="chip">B站</span>
+        </div>
+        <textarea id="shareText" rows="4" placeholder="直接粘贴抖音 / 小红书 / 快手 / 微博 / B站 分享文案或链接..."></textarea>
+        <div class="btn-row">
+          <button class="btn-secondary" id="pasteBtn" type="button">粘贴剪贴板</button>
+          <button class="btn-primary" id="parseBtn" type="button">立即解析无水印</button>
+        </div>
+        <div id="parseStatus" class="status"></div>
+      </div>
+
+      <div id="parseResultCard" class="card" style="display:none;">
+        <div class="section-title">
+          <span id="resTitle">解析结果</span>
+          <span id="resPlatform" class="chip"></span>
+        </div>
+        <p id="resAuthor" class="hint" style="margin:0 0 10px;"></p>
+        <div id="resMediaWrap"></div>
+      </div>
+    </section>
+
+    <!-- Tab 2: 本地图片/视频去水印 -->
+    <section id="panel-local" class="panel">
+      <div class="card">
+        <div class="section-title">
+          <span>相册图片 / 视频去水印</span>
+          <span id="localTypeBadge" class="chip">未选择文件</span>
+        </div>
+        <input id="mediaInput" type="file" accept="image/*,video/*" style="display:none;" />
+        <button class="btn-secondary" id="pickFileBtn" type="button" style="width:100%;">从相册选取图片或视频</button>
+
+        <div class="stage-wrap" id="stageWrap">
+          <span class="hint" id="stagePlaceholder">选取后可直接拖动红框或点选预设位置</span>
+          <div class="stage-inner" id="stageInner" style="display:none;">
+            <img id="previewImg" style="display:none;" alt="预览图片" />
+            <video id="previewVid" style="display:none;" controls playsinline muted></video>
+            <div class="wm-box" id="wmBox"></div>
+          </div>
+        </div>
+
+        <div class="preset-grid" id="presetGrid">
+          <button class="preset-btn active" data-preset="bottom_right" type="button">右下角</button>
+          <button class="preset-btn" data-preset="bottom_center" type="button">底部居中</button>
+          <button class="preset-btn" data-preset="bottom_strip" type="button">底部整条</button>
+          <button class="preset-btn" data-preset="top_right" type="button">右上角</button>
+          <button class="preset-btn" data-preset="top_left" type="button">左上角</button>
+          <button class="preset-btn" data-preset="top_strip" type="button">顶部整条</button>
+        </div>
+
+        <div class="slider-grid">
+          <div class="slider-item">
+            <label><span>左边距 X</span><span id="valX">62%</span></label>
+            <input id="rngX" type="range" min="0" max="95" value="62" />
+          </div>
+          <div class="slider-item">
+            <label><span>上边距 Y</span><span id="valY">88%</span></label>
+            <input id="rngY" type="range" min="0" max="95" value="88" />
+          </div>
+          <div class="slider-item">
+            <label><span>宽度 W</span><span id="valW">36%</span></label>
+            <input id="rngW" type="range" min="3" max="100" value="36" />
+          </div>
+          <div class="slider-item">
+            <label><span>高度 H</span><span id="valH">10%</span></label>
+            <input id="rngH" type="range" min="3" max="100" value="10" />
+          </div>
+        </div>
+
+        <div style="margin-top:12px;">
+          <label class="hint" for="modeSelect">处理模式</label>
+          <select id="modeSelect" style="margin-top:6px;">
+            <option value="inpaint">图片：智能擦除修复 / 视频：Delogo 去水印（推荐）</option>
+            <option value="blur">柔和羽化模糊遮罩（保留原尺寸）</option>
+            <option value="crop">无损裁切去除边缘水印</option>
+            <option value="ai">AI 深度修复（需配置 IOPaint，未配置自动回退智能擦除）</option>
+          </select>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn-primary" id="processBtn" type="button" disabled>一键去除水印</button>
+        </div>
+        <div id="localStatus" class="status"></div>
+      </div>
+
+      <div id="localResultCard" class="card" style="display:none;">
+        <div class="section-title"><span>去水印结果（长按或点击下载保存相册）</span></div>
+        <div id="localResultWrap"></div>
+      </div>
+    </section>
+
+    <!-- Tab 3: 苹果快捷指令对接指南 -->
+    <section id="panel-shortcut" class="panel">
+      <div class="card">
+        <div class="section-title"><span>当前服务地址（快捷指令填写用）</span></div>
+        <p class="hint" style="margin:0 0 6px;">把以下接口地址填入 iPhone「快捷指令」即可免签名全自动运行：</p>
+        <div class="code-box" id="originDisplay"></div>
+        <button class="btn-secondary" id="copyOriginBtn" type="button" style="width:100%;">复制当前服务地址</button>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><span>Safari 添加到主屏幕（免签桌面图标）</span></div>
+        <ol class="step-list">
+          <li>在 iPhone 上用 <b>Safari</b> 打开本页面。</li>
+          <li>点击底部中间的<b>「共享」</b>按钮（方框带向上箭头）。</li>
+          <li>向下滑动选择<b>「添加到主屏幕」</b>，点击添加即可像普通 App 一样使用，永不过期无需重签。</li>
+        </ol>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><span>快捷指令核心接口速查</span></div>
+        <p class="hint" style="margin:0;">1. 链接解析（POST JSON 字段 <code>text</code>）：</p>
+        <div class="code-box" id="parseEndpoint"></div>
+        <p class="hint" style="margin:0;">2. 图片/视频统一去水印（POST 表单字段 <code>file</code>，可选 <code>preset</code>）：</p>
+        <div class="code-box" id="mediaEndpoint"></div>
+        <p class="hint">完整逐步截图式文字教程见项目中的 <b>SHORTCUT_GUIDE.md</b>。</p>
+      </div>
+    </section>
+  </div>
+
+  <nav class="tabbar">
+    <button class="tab-btn active" data-tab="link" type="button"><span class="icon">🔗</span><span>链接去水印</span></button>
+    <button class="tab-btn" data-tab="local" type="button"><span class="icon">✨</span><span>本地去水印</span></button>
+    <button class="tab-btn" data-tab="shortcut" type="button"><span class="icon">⚡️</span><span>快捷指令</span></button>
+  </nav>
+
+  <script>
+    const PRESETS = {
+      bottom_right:  { x: 62, y: 88, w: 36, h: 10 },
+      bottom_center: { x: 25, y: 89, w: 50, h: 9  },
+      bottom_strip:  { x: 0,  y: 88, w: 100, h: 12 },
+      top_right:     { x: 66, y: 2,  w: 32, h: 10 },
+      top_left:      { x: 2,  y: 2,  w: 34, h: 10 },
+      top_strip:     { x: 0,  y: 0,  w: 100, h: 12 },
+    };
+
+    // Tab 切换
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // 服务地址展示与健康检查
+    const origin = window.location.origin;
+    document.getElementById('originDisplay').textContent = origin;
+    document.getElementById('parseEndpoint').textContent = origin + '/api/parse';
+    document.getElementById('mediaEndpoint').textContent = origin + '/api/remove-media-watermark';
+
+    document.getElementById('copyOriginBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(origin);
+        document.getElementById('copyOriginBtn').textContent = '已复制到剪贴板 ✓';
+        setTimeout(() => document.getElementById('copyOriginBtn').textContent = '复制当前服务地址', 1800);
+      } catch {
+        alert('请长按上方地址框手动复制：' + origin);
+      }
+    });
+
+    (async function checkHealth() {
+      const badge = document.getElementById('healthBadge');
+      try {
+        const res = await fetch('/health');
+        const data = await res.json();
+        badge.textContent = data.capabilities?.ffmpeg_video ? '服务正常 · 图/视全支持' : '服务正常 · 链接+图片';
+      } catch {
+        badge.textContent = '服务未连接';
+        badge.style.color = '#fca5a5';
+      }
+    })();
+
+    // ========== Tab 1: 链接解析 ==========
+    const shareText = document.getElementById('shareText');
+    const parseStatus = document.getElementById('parseStatus');
+    const parseResultCard = document.getElementById('parseResultCard');
+
+    function setStatus(el, msg, type = 'info') {
+      el.textContent = msg;
+      el.className = 'status show ' + type;
+    }
+
+    document.getElementById('pasteBtn').addEventListener('click', async () => {
+      try {
+        const txt = await navigator.clipboard.readText();
+        if (txt) shareText.value = txt;
+      } catch {
+        setStatus(parseStatus, '浏览器未授予读取剪贴板权限，请在输入框中长按粘贴。', 'info');
+      }
+    });
+
+    document.getElementById('parseBtn').addEventListener('click', async () => {
+      const text = shareText.value.trim();
+      if (!text) {
+        setStatus(parseStatus, '请先粘贴分享链接或文案。', 'err');
+        return;
+      }
+      const btn = document.getElementById('parseBtn');
+      btn.disabled = true;
+      parseResultCard.style.display = 'none';
+      setStatus(parseStatus, '正在解析无水印资源，请稍候...', 'info');
+
+      try {
+        const resp = await fetch('/api/parse', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || '解析失败');
+
+        setStatus(parseStatus, `解析成功！共获取 ${data.count} 个无水印${data.media_type === 'video' ? '视频' : '图片'}。`, 'ok');
+        document.getElementById('resTitle').textContent = data.title || '无水印作品';
+        document.getElementById('resPlatform').textContent = data.platform_name || data.platform;
+        document.getElementById('resAuthor').textContent = data.author ? `作者：${data.author}` : '';
+
+        const wrap = document.getElementById('resMediaWrap');
+        wrap.innerHTML = '';
+
+        if (data.media_type === 'video' && data.download_urls?.length) {
+          const url = data.download_urls[0];
+          const card = document.createElement('div');
+          card.className = 'media-card';
+          card.innerHTML = `
+            <video src="${url}" controls playsinline preload="metadata"></video>
+            <div class="actions">
+              <a class="btn-link btn-success" href="${url}" download="clearmark_video.mp4">下载无水印视频</a>
+            </div>`;
+          wrap.appendChild(card);
+        } else if (data.download_urls?.length) {
+          const grid = document.createElement('div');
+          grid.className = 'media-grid';
+          data.download_urls.forEach((url, idx) => {
+            const card = document.createElement('div');
+            card.className = 'media-card';
+            card.innerHTML = `
+              <img src="${url}" alt="无水印图 ${idx + 1}" />
+              <div class="actions">
+                <a class="btn-link btn-secondary" href="${url}" download="clearmark_${idx + 1}.jpg">保存第 ${idx + 1} 张</a>
+              </div>`;
+            grid.appendChild(card);
+          });
+          wrap.appendChild(grid);
+        }
+        parseResultCard.style.display = 'block';
+      } catch (err) {
+        setStatus(parseStatus, err.message || '网络请求失败', 'err');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // ========== Tab 2: 本地图片/视频去水印 ==========
+    let selectedFile = null;
+    let isSelectedVideo = false;
+    let currentPreset = 'bottom_right';
+    const mediaInput = document.getElementById('mediaInput');
+    const previewImg = document.getElementById('previewImg');
+    const previewVid = document.getElementById('previewVid');
+    const stageInner = document.getElementById('stageInner');
+    const stagePlaceholder = document.getElementById('stagePlaceholder');
+    const wmBox = document.getElementById('wmBox');
+    const processBtn = document.getElementById('processBtn');
+    const localStatus = document.getElementById('localStatus');
+
+    const rngX = document.getElementById('rngX');
+    const rngY = document.getElementById('rngY');
+    const rngW = document.getElementById('rngW');
+    const rngH = document.getElementById('rngH');
+
+    function updateBoxOverlay() {
+      const x = Number(rngX.value);
+      const y = Number(rngY.value);
+      const w = Math.min(100 - x, Number(rngW.value));
+      const h = Math.min(100 - y, Number(rngH.value));
+      document.getElementById('valX').textContent = x + '%';
+      document.getElementById('valY').textContent = y + '%';
+      document.getElementById('valW').textContent = w + '%';
+      document.getElementById('valH').textContent = h + '%';
+      wmBox.style.left = x + '%';
+      wmBox.style.top = y + '%';
+      wmBox.style.width = w + '%';
+      wmBox.style.height = h + '%';
+    }
+
+    [rngX, rngY, rngW, rngH].forEach(el => el.addEventListener('input', () => {
+      currentPreset = 'custom';
+      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+      updateBoxOverlay();
+    }));
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentPreset = btn.dataset.preset;
+        const p = PRESETS[currentPreset];
+        rngX.value = p.x; rngY.value = p.y; rngW.value = p.w; rngH.value = p.h;
+        updateBoxOverlay();
+      });
+    });
+
+    // 支持手指/鼠标直接在预览图上框选水印区域
+    let dragStart = null;
+    stageInner.addEventListener('pointerdown', (e) => {
+      if (!selectedFile) return;
+      const rect = stageInner.getBoundingClientRect();
+      dragStart = {
+        x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+        y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)),
+      };
+      stageInner.setPointerCapture(e.pointerId);
+    });
+    stageInner.addEventListener('pointermove', (e) => {
+      if (!dragStart) return;
+      const rect = stageInner.getBoundingClientRect();
+      const cx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const cy = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+      const x = Math.round(Math.min(dragStart.x, cx) * 100);
+      const y = Math.round(Math.min(dragStart.y, cy) * 100);
+      const w = Math.max(3, Math.round(Math.abs(cx - dragStart.x) * 100));
+      const h = Math.max(3, Math.round(Math.abs(cy - dragStart.y) * 100));
+      rngX.value = x; rngY.value = y; rngW.value = w; rngH.value = h;
+      currentPreset = 'custom';
+      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+      updateBoxOverlay();
+    });
+    stageInner.addEventListener('pointerup', () => { dragStart = null; });
+
+    document.getElementById('pickFileBtn').addEventListener('click', () => mediaInput.click());
+    mediaInput.addEventListener('change', () => {
+      const file = mediaInput.files?.[0];
+      if (!file) return;
+      selectedFile = file;
+      isSelectedVideo = file.type.startsWith('video/');
+      document.getElementById('localTypeBadge').textContent = isSelectedVideo ? '视频' : '图片';
+      const objUrl = URL.createObjectURL(file);
+
+      stagePlaceholder.style.display = 'none';
+      stageInner.style.display = 'inline-block';
+      if (isSelectedVideo) {
+        previewImg.style.display = 'none';
+        previewVid.src = objUrl;
+        previewVid.style.display = 'block';
+      } else {
+        previewVid.style.display = 'none';
+        previewImg.src = objUrl;
+        previewImg.style.display = 'block';
+      }
+      processBtn.disabled = false;
+      updateBoxOverlay();
+    });
+
+    processBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+      processBtn.disabled = true;
+      document.getElementById('localResultCard').style.display = 'none';
+      setStatus(localStatus, isSelectedVideo ? '正在处理视频（取决于时长可能需要数秒）...' : '正在擦除图片水印...', 'info');
+
+      try {
+        const modeVal = document.getElementById('modeSelect').value;
+        const form = new FormData();
+        form.append('file', selectedFile);
+        form.append('preset', currentPreset);
+        form.append('x', (Number(rngX.value) / 100).toFixed(4));
+        form.append('y', (Number(rngY.value) / 100).toFixed(4));
+        form.append('w', (Math.min(100 - Number(rngX.value), Number(rngW.value)) / 100).toFixed(4));
+        form.append('h', (Math.min(100 - Number(rngY.value), Number(rngH.value)) / 100).toFixed(4));
+        form.append('image_mode', modeVal);
+        form.append('video_mode', modeVal === 'inpaint' || modeVal === 'ai' ? 'delogo' : modeVal);
+
+        const resp = await fetch('/api/remove-media-watermark', { method: 'POST', body: form });
+        if (!resp.ok) {
+          let errMsg = '去水印处理失败';
+          try { errMsg = (await resp.json()).detail || errMsg; } catch {}
+          throw new Error(errMsg);
+        }
+
+        const blob = await resp.blob();
+        const outUrl = URL.createObjectURL(blob);
+        const wrap = document.getElementById('localResultWrap');
+        wrap.innerHTML = '';
+
+        const card = document.createElement('div');
+        card.className = 'media-card';
+        if (isSelectedVideo) {
+          card.innerHTML = `
+            <video src="${outUrl}" controls playsinline></video>
+            <div class="actions">
+              <a class="btn-link btn-success" href="${outUrl}" download="clearmark_clean.mp4">保存无水印视频</a>
+            </div>`;
+        } else {
+          card.innerHTML = `
+            <img src="${outUrl}" alt="去水印结果" />
+            <div class="actions">
+              <a class="btn-link btn-success" href="${outUrl}" download="clearmark_clean.png">保存无水印图片</a>
+            </div>`;
+        }
+        wrap.appendChild(card);
+        document.getElementById('localResultCard').style.display = 'block';
+        setStatus(localStatus, '去水印完成！在 iPhone 上长按图片或点击下载即可存入相册。', 'ok');
+      } catch (err) {
+        setStatus(localStatus, err.message || '处理异常', 'err');
+      } finally {
+        processBtn.disabled = false;
+      }
+    });
+
+    updateBoxOverlay();
+  </script>
+</body>
+</html>
